@@ -1,5 +1,6 @@
 package com.pcmonitor.agent.service;
 
+import com.pcmonitor.agent.dto.CpuDTO;
 import org.springframework.stereotype.Service;
 import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
@@ -7,21 +8,28 @@ import oshi.hardware.CentralProcessor;
 @Service
 public class CpuService {
 
-    SystemInfo sistema =  new SystemInfo();
+    SystemInfo sistema = new SystemInfo();
 
-    CentralProcessor processador =
-            sistema.getHardware().getProcessor();
+    public CpuDTO buscarInformacoesCpu() {
 
-    public double getUsoCpu() {
+        CentralProcessor processador =
+                sistema.getHardware().getProcessor();
+
+        CentralProcessor.ProcessorIdentifier identificacao =
+                processador.getProcessorIdentifier();
 
         double buscarUsoCpu =
                 processador.getSystemCpuLoad(1000L) * 100;
 
-        double usoCpu =
+        double porcentualUso =
                 Math.round(buscarUsoCpu * 100) / 100.0;
 
-        return usoCpu;
-
+        return new CpuDTO(
+                identificacao.getName(),
+                identificacao.getVendor(),
+                processador.getPhysicalPackageCount(),
+                processador.getLogicalProcessorCount(),
+                porcentualUso
+        );
     }
-
 }
