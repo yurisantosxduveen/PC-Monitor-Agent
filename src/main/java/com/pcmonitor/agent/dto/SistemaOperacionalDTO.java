@@ -2,10 +2,14 @@ package com.pcmonitor.agent.dto;
 
 public record SistemaOperacionalDTO(
 
-        String indicador,
+        String identificador,
+        String nomeComputador,
         String nome,
+        String fabricante,
         String versao,
-        int arquitetura
+        String arquitetura,
+        String usuario,
+        double tempoLigadoHoras
 
 ) {
 }

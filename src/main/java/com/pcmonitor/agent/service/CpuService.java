@@ -18,6 +18,9 @@ public class CpuService {
         CentralProcessor.ProcessorIdentifier identificacao =
                 processador.getProcessorIdentifier();
 
+        String identificador =
+                sistema.getHardware().getComputerSystem().getHardwareUUID();
+
         double buscarUsoCpu =
                 processador.getSystemCpuLoad(1000L) * 100;
 
@@ -25,6 +28,7 @@ public class CpuService {
                 Math.round(buscarUsoCpu * 100) / 100.0;
 
         return new CpuDTO(
+                identificador,
                 identificacao.getName(),
                 identificacao.getVendor(),
                 processador.getPhysicalPackageCount(),
