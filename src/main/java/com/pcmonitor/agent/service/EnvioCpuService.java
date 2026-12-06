@@ -11,12 +11,12 @@ import com.pcmonitor.agent.dto.LoginRequestDTO;
 @Service
 public class EnvioCpuService {
 
-    private final AutenticacaoClient autenticacaoClient;
+    private final AutenticacaoService autenticacaoService;
     private final CpuClient cpuClient;
     private final CpuService cpuService;
 
-    public EnvioCpuService(AutenticacaoClient autenticacaoClient, CpuClient cpuClient, CpuService cpuService) {
-        this.autenticacaoClient = autenticacaoClient;
+    public EnvioCpuService(AutenticacaoService autenticacaoService, CpuClient cpuClient, CpuService cpuService) {
+        this.autenticacaoService = autenticacaoService;
         this.cpuClient = cpuClient;
         this.cpuService = cpuService;
     }
@@ -26,21 +26,7 @@ public class EnvioCpuService {
 
         System.out.println("UUID da CPU: " + cpu.identificador());
 
-        String usuario = System.getenv("PC_MONITOR_USER");
-        String senha = System.getenv("PC_MONITOR_PASSWORD");
-
-        if (usuario == null || senha == null ||
-                usuario.isBlank() || senha.isBlank()) {
-            throw new IllegalStateException(
-                    "Credenciais não configuradas nas variáveis de ambiente."
-            );
-        }
-
-        LoginRequestDTO login = new LoginRequestDTO(usuario, senha);
-
-        LoginResponseDTO resposta = autenticacaoClient.autenticar(login);
-
-        String token = resposta.token();
+        String token = autenticacaoService.obterToken();
 
         cpuClient.enviarCpu(cpu, token);
     }
