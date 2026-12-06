@@ -31,7 +31,7 @@ public class CpuService {
                 identificador,
                 identificacao.getName(),
                 identificacao.getVendor(),
-                processador.getPhysicalPackageCount(),
+                processador.getPhysicalProcessorCount(),
                 processador.getLogicalProcessorCount(),
                 porcentualUso
         );

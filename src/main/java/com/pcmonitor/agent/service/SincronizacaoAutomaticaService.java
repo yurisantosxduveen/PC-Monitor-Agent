@@ -1,29 +1,54 @@
 package com.pcmonitor.agent.service;
 
+import com.pcmonitor.agent.exception.AutenticacaoEmEsperaException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 
 @Service
 public class SincronizacaoAutomaticaService {
 
     private final EnvioSistemaOperacionalService sistemaOperacional;
     private final EnvioCpuService sistemaCpu;
+    private final AutenticacaoService autenticacao;
     private boolean computadorCadastrado = false;
 
-    public SincronizacaoAutomaticaService(EnvioSistemaOperacionalService sistemaOperacional, EnvioCpuService sistemaCpu) {
+    public SincronizacaoAutomaticaService(EnvioSistemaOperacionalService sistemaOperacional, EnvioCpuService sistemaCpu, AutenticacaoService autenticacao) {
         this.sistemaOperacional = sistemaOperacional;
         this.sistemaCpu= sistemaCpu;
+        this.autenticacao = autenticacao;
     }
 
     @Scheduled(fixedDelay = 10000)
     public void sincronizarComputador() {
 
-        if (!computadorCadastrado) {
-            sistemaOperacional.sincronizarSistemaOperacional();
-            computadorCadastrado = true;
-        }
+        try {
 
-        sistemaCpu.sincronizarCpu();
+            if (!computadorCadastrado) {
+                sistemaOperacional.sincronizarSistemaOperacional();
+                computadorCadastrado = true;
+            }
+
+            sistemaCpu.sincronizarCpu();
+
+        } catch (HttpClientErrorException.Unauthorized e) {
+
+            autenticacao.invalidarToken();
+            computadorCadastrado = false;
+
+            System.out.println("Erro 401: realizando nova autenticação na proxima sincronização");
+
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            computadorCadastrado = false;
+
+            System.out.println("Erro 429: limite de requisições atingido.");
+        } catch (RestClientException e){
+            computadorCadastrado = false;
+            System.out.println("falha na sincronização: " + e.getMessage());
+        } catch (AutenticacaoEmEsperaException e) {
+            System.out.println(e.getMessage());
+        }
     }
 
 }
