@@ -5,6 +5,7 @@ import com.pcmonitor.agent.dto.LoginRequestDTO;
 import com.pcmonitor.agent.dto.LoginResponseDTO;
 import com.pcmonitor.agent.exception.AutenticacaoEmEsperaException;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 @Service
@@ -56,6 +57,12 @@ public class AutenticacaoService {
             expiracao = System.currentTimeMillis() + 3300000L;
 
             return token;
+
+        } catch (HttpClientErrorException.TooManyRequests e) {
+
+            proximaTentativa = System.currentTimeMillis() + 300000L;
+
+            throw e;
 
         } catch (RestClientException e) {
 
