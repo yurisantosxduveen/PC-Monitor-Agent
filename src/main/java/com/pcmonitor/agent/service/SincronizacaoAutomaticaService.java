@@ -11,12 +11,14 @@ public class SincronizacaoAutomaticaService {
 
     private final EnvioSistemaOperacionalService sistemaOperacional;
     private final EnvioCpuService sistemaCpu;
+    private final EnvioRamService sistemaRam;
     private final AutenticacaoService autenticacao;
     private boolean computadorCadastrado = false;
 
-    public SincronizacaoAutomaticaService(EnvioSistemaOperacionalService sistemaOperacional, EnvioCpuService sistemaCpu, AutenticacaoService autenticacao) {
+    public SincronizacaoAutomaticaService(EnvioSistemaOperacionalService sistemaOperacional, EnvioCpuService sistemaCpu, EnvioRamService sistemaRam, AutenticacaoService autenticacao) {
         this.sistemaOperacional = sistemaOperacional;
         this.sistemaCpu= sistemaCpu;
+        this.sistemaRam = sistemaRam;
         this.autenticacao = autenticacao;
     }
 
@@ -31,6 +33,7 @@ public class SincronizacaoAutomaticaService {
             }
 
             sistemaCpu.sincronizarCpu();
+            sistemaRam.sincronizarRam();
 
         } catch (HttpClientErrorException.Unauthorized e) {
 
@@ -43,12 +46,13 @@ public class SincronizacaoAutomaticaService {
             computadorCadastrado = false;
 
             System.out.println("Erro 429: limite de requisições atingido.");
-        } catch (RestClientException e){
+        } catch (RestClientException e) {
             computadorCadastrado = false;
             System.out.println("falha na sincronização: " + e.getMessage());
         } catch (AutenticacaoEmEsperaException e) {
             System.out.println(e.getMessage());
         }
-    }
 
+
+    }
 }

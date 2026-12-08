@@ -6,6 +6,7 @@ public record RamDto(
         double memoriaTotal,
         double memoriaDisponivel,
         double memoriaUtilizada,
-        double percentualUso
+        double percentualUso,
+        String unidade
 ) {
 }

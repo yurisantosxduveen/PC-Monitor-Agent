@@ -41,7 +41,8 @@ public class RamService {
                 Math.round(totalGB * 100.0) / 100.0,
                 Math.round(disponivelGB * 100.0) / 100.0,
                 Math.round(utilizadaGB * 100.0) / 100.0,
-                Math.round(percentualUso * 100.0) / 100.0
+                Math.round(percentualUso * 100.0) / 100.0,
+                "GB"
         );
     }
 }
