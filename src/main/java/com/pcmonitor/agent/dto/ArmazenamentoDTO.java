@@ -2,6 +2,7 @@ package com.pcmonitor.agent.dto;
 
 public record ArmazenamentoDTO(
 
+        String identificador,
         String nome,
         String pontoMontagem,
         double espacoTotal,

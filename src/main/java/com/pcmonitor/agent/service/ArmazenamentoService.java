@@ -6,8 +6,6 @@ import oshi.SystemInfo;
 
 import oshi.software.os.FileSystem;
 import oshi.software.os.OSFileStore;
-import oshi.software.os.OSService;
-import tools.jackson.core.json.ByteSourceJsonBootstrapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +16,10 @@ public class ArmazenamentoService {
     public List<ArmazenamentoDTO> buscarArmazenamento() {
 
         SystemInfo sistema = new SystemInfo();
+
+        String identificador = sistema.getHardware()
+                .getComputerSystem()
+                .getHardwareUUID();
 
         FileSystem sistemaArquivos = sistema.getOperatingSystem().getFileSystem();
 
@@ -50,6 +52,7 @@ public class ArmazenamentoService {
                     (utilizadoBytes * 100.0) / totalBytes;
 
             armazenamento.add(new ArmazenamentoDTO(
+                    identificador,
                     disco.getName(),
                     disco.getMount(),
                     Math.round(totalGB * 100.0) / 100.0,
