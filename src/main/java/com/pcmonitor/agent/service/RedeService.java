@@ -23,7 +23,6 @@ public class RedeService {
             long tempoColeta
 
     ) {
-
     }
 
     public List<RedeDTO> consultarRede() {
@@ -49,6 +48,10 @@ public class RedeService {
             long bytesRecebidos = rede.getBytesRecv();
             long bytesEnviados = rede.getBytesSent();
             long velocidadeLink = rede.getSpeed();
+
+            long tempoAtual = System.nanoTime();
+            String chaveInterface = nome + ":" + enderecoMac;
+            HistoricoRede anterior = historicoRede.get(chaveInterface);
 
             consulta.add(new RedeDTO(
                     identificador,
