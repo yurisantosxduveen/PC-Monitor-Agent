@@ -6,6 +6,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/pc/rede")
 public class RedeController {
@@ -17,7 +19,7 @@ public class RedeController {
     }
 
     @GetMapping
-    public RedeDTO consultarRede() {
+    public List<RedeDTO> consultarRede() {
         return redeService.consultarRede();
     }
 

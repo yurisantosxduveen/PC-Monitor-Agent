@@ -5,40 +5,70 @@ import org.springframework.stereotype.Service;
 import oshi.SystemInfo;
 import oshi.hardware.NetworkIF;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 @Service
 public class RedeService {
 
     private final SystemInfo systemInfo =  new SystemInfo();
+    private final Map<String, HistoricoRede> historicoRede = new ConcurrentHashMap<>();
 
-    public RedeDTO consultarRede() {
+    private record HistoricoRede(
+
+            long bytesRecebidos,
+            long bytesEnviados,
+            long tempoColeta
+
+    ) {
+
+    }
+
+    public List<RedeDTO> consultarRede() {
+
+        List<RedeDTO> consulta = new ArrayList<>();
+
+        String identificador = systemInfo.getHardware()
+                .getComputerSystem()
+                .getHardwareUUID();
 
         for (NetworkIF rede : systemInfo.getHardware().getNetworkIFs()) {
 
             rede.updateAttributes();
 
-            String[] ips = rede.getIPv4addr();
+            String nome = rede.getName();
+            String nomeExibicao = rede.getDisplayName();
+            String enderecoMac = rede.getMacaddr();
+            String[] ipv4 = rede.getIPv4addr();
+            String[] ipv6 = rede.getIPv6addr();
 
-            if (rede.getIfOperStatus().toString().equalsIgnoreCase("UP") && ips.length > 0) {
+            boolean conectado = rede.getIfOperStatus() == NetworkIF.IfOperStatus.UP;
 
-                return new RedeDTO(
-                        rede.getDisplayName(),
-                        "Não informado",
-                        rede.getMacaddr(),
-                        ips[0],
-                        true
-                );
-            }
+            long bytesRecebidos = rede.getBytesRecv();
+            long bytesEnviados = rede.getBytesSent();
+            long velocidadeLink = rede.getSpeed();
 
+            consulta.add(new RedeDTO(
+                    identificador,
+                    nome,
+                    nomeExibicao,
+                    enderecoMac,
+                    ipv4,
+                    ipv6,
+                    conectado,
+                    bytesRecebidos,
+                    bytesEnviados,
+                    velocidadeLink,
+                    0.0,
+                    0.0
+            ));
 
         }
 
-        return new RedeDTO(
-                "Nenhuma interface ativa",
-                 "Não informada",
-                "",
-                "",
-                false
-        );
+        return consulta;
+
     }
 
 }
