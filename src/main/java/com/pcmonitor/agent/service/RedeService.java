@@ -25,7 +25,7 @@ public class RedeService {
     ) {
     }
 
-    public List<RedeDTO> consultarRede() {
+    public synchronized List<RedeDTO> consultarRede() {
 
         List<RedeDTO> consulta = new ArrayList<>();
 
@@ -53,6 +53,36 @@ public class RedeService {
             String chaveInterface = nome + ":" + enderecoMac;
             HistoricoRede anterior = historicoRede.get(chaveInterface);
 
+            double downloadMbps = 0.0;
+            double uploadMbps = 0.0;
+
+            if (anterior != null) {
+                long diferencaTempo = tempoAtual - anterior.tempoColeta();
+                double segundos = diferencaTempo / 1_000_000_000.0;
+
+                if (segundos > 0) {
+                    long diferencaRecebidos = bytesRecebidos - anterior.bytesRecebidos();
+
+                    if (diferencaRecebidos >= 0) {
+
+                        downloadMbps = (diferencaRecebidos * 8.0) / segundos / 1_000_000.0;
+
+                    }
+
+                    long diferencaEnviados = bytesEnviados - anterior.bytesEnviados();
+
+                    if (diferencaEnviados >= 0) {
+
+                        uploadMbps = (diferencaEnviados * 8.0) / segundos / 1_000_000.0;
+
+                    }
+
+                }
+
+            }
+
+            historicoRede.put(chaveInterface, new HistoricoRede(bytesRecebidos, bytesEnviados, tempoAtual));
+
             consulta.add(new RedeDTO(
                     identificador,
                     nome,
@@ -64,8 +94,8 @@ public class RedeService {
                     bytesRecebidos,
                     bytesEnviados,
                     velocidadeLink,
-                    0.0,
-                    0.0
+                    downloadMbps,
+                    uploadMbps
             ));
 
         }
