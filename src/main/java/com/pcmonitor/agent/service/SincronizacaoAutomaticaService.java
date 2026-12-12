@@ -13,14 +13,16 @@ public class SincronizacaoAutomaticaService {
     private final EnvioCpuService sistemaCpu;
     private final EnvioRamService sistemaRam;
     private final EnvioArmazenamentoService armazenamento;
+    private final EnvioRedeService envioRedeService;
     private final AutenticacaoService autenticacao;
     private boolean computadorCadastrado = false;
 
-    public SincronizacaoAutomaticaService(EnvioSistemaOperacionalService sistemaOperacional, EnvioCpuService sistemaCpu, EnvioRamService sistemaRam, EnvioArmazenamentoService armazenamento, AutenticacaoService autenticacao) {
+    public SincronizacaoAutomaticaService(EnvioSistemaOperacionalService sistemaOperacional, EnvioCpuService sistemaCpu, EnvioRamService sistemaRam, EnvioArmazenamentoService armazenamento, EnvioRedeService envioRedeService, AutenticacaoService autenticacao) {
         this.sistemaOperacional = sistemaOperacional;
         this.sistemaCpu= sistemaCpu;
         this.sistemaRam = sistemaRam;
         this.armazenamento = armazenamento;
+        this.envioRedeService = envioRedeService;
         this.autenticacao = autenticacao;
     }
 
@@ -37,6 +39,7 @@ public class SincronizacaoAutomaticaService {
             sistemaCpu.sincronizarCpu();
             sistemaRam.sincronizarRam();
             armazenamento.sincronizarArmazenamento();
+            envioRedeService.sincronizarRede();
 
         } catch (HttpClientErrorException.Unauthorized e) {
 

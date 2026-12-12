@@ -61,6 +61,7 @@ public class RedeService {
                 double segundos = diferencaTempo / 1_000_000_000.0;
 
                 if (segundos > 0) {
+
                     long diferencaRecebidos = bytesRecebidos - anterior.bytesRecebidos();
 
                     if (diferencaRecebidos >= 0) {
