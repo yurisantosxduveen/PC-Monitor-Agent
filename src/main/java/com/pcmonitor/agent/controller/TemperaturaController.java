@@ -30,4 +30,9 @@ public class TemperaturaController {
         );
 
     }
+
+    @GetMapping("/teste")
+    public double testarTemperatura() {
+        return service.testarTemperatura();
+    }
 }

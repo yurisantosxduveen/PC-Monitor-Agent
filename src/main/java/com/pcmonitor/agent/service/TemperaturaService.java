@@ -1,6 +1,7 @@
 package com.pcmonitor.agent.service;
 
 import org.springframework.stereotype.Service;
+import oshi.SystemInfo;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -12,6 +13,8 @@ import java.net.http.HttpResponse;
 
 @Service
 public class TemperaturaService {
+
+    private final SystemInfo sistema = new SystemInfo();
 
     private final ObjectMapper mapper = new ObjectMapper();
 
@@ -34,6 +37,10 @@ public class TemperaturaService {
         }
 
         return mapper.readTree(response.body());
+    }
+
+    public double testarTemperatura() {
+        return sistema.getHardware().getSensors().getCpuTemperature();
     }
 
     public double buscarTemperaturaMaxima() {
