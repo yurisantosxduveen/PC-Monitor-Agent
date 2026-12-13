@@ -1,5 +1,6 @@
 package com.pcmonitor.agent.service;
 
+import com.pcmonitor.agent.dto.TemperaturaNucleoDTO;
 import org.springframework.stereotype.Service;
 import oshi.SystemInfo;
 import tools.jackson.databind.JsonNode;
@@ -10,6 +11,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.ArrayList;
 
 @Service
 public class TemperaturaService {
@@ -18,12 +22,16 @@ public class TemperaturaService {
 
     private final ObjectMapper mapper = new ObjectMapper();
 
-    private final HttpClient client = HttpClient.newHttpClient();
+    private final HttpClient client = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(3))
+            .build();
+
 
     private JsonNode consultarSensores() throws IOException, InterruptedException {
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:8085/data.json"))
+                .timeout(Duration.ofSeconds(5))
                 .GET()
                 .build();
 
@@ -108,4 +116,242 @@ public class TemperaturaService {
 
         return null;
     }
+
+    private String buscarIdentificador() {
+        return sistema.getHardware()
+                .getComputerSystem()
+                .getHardwareUUID();
+    }
+
+    private Double converterTemperatura(String valor) {
+
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+
+        try {
+            double temperatura = Double.parseDouble(
+                    valor.replace("°C", "")
+                            .replace(",", ".")
+                            .trim()
+            );
+
+            return Double.isFinite(temperatura) ? temperatura : null;
+
+        }catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private void coletarSensoresTemperatura(
+            JsonNode node,
+            List<JsonNode> sensores
+    ) {
+        if (node == null || node.isNull()) {
+            return;
+        }
+
+        String sensorID = node.path("SensorId").asText();
+
+        if (sensorID.contains("/temperature/")) {
+            sensores.add(node);
+        }
+
+        for (JsonNode filho : node.path("Children")) {
+            coletarSensoresTemperatura(filho, sensores);
+        }
+    }
+
+    private List<JsonNode> buscarSensoresTemperatura()
+            throws IOException, InterruptedException {
+
+        JsonNode dados = consultarSensores();
+
+        List<JsonNode> sensores = new ArrayList<>();
+
+        coletarSensoresTemperatura(dados, sensores);
+
+        return sensores;
+    }
+
+    private Double buscarTemperaturaPorNome(
+            List<JsonNode> sensores,
+            String componente,
+            String nome
+    ) {
+
+        for (JsonNode sensor : sensores) {
+
+            String sensorId = sensor.path("SensorId").asText();
+
+            String nomeSensor = sensor.path("Text").asText();
+
+            if (sensorId.startsWith(componente) && nomeSensor.equalsIgnoreCase(nome)) {
+
+                return converterTemperatura(sensor.path("Value").asText());
+            }
+        }
+
+        return null;
+
+    }
+
+    private boolean isSensorCpu(JsonNode sensor) {
+
+        String sensorId = sensor.path("SensorId").asText();
+
+        return sensorId.startsWith("/intelcpu/") || sensorId.startsWith("/amdcpu/");
+    }
+
+    private List<JsonNode> filtrarSensoresCpu(
+            List<JsonNode> sensores
+    ) {
+
+        List<JsonNode> sensoresCpu = new ArrayList<>();
+
+        for (JsonNode sensor : sensores) {
+
+            if (isSensorCpu(sensor)) {
+                sensoresCpu.add(sensor);
+            }
+        }
+
+        return sensoresCpu;
+
+    }
+
+    private Double extrairTemperaturaMaxima(
+            List<JsonNode> sensoresCpu
+    ) {
+
+        return buscarTemperaturaPorNome(
+                sensoresCpu, "/intelcpu/", "Core Max"
+        );
+
+    }
+
+    private Double extrairTemperaturaMedia(
+            List<JsonNode> sensoresCpu
+    ) {
+        return buscarTemperaturaPorNome(
+                sensoresCpu, "/intelcpu/", "Core Average"
+        );
+
+    }
+
+    private Double extrairTemperaturaCpuPackage(
+            List<JsonNode> sensoresCpu
+    ) {
+
+        return buscarTemperaturaPorNome(
+                sensoresCpu, "/intelcpu/", "CPU Package"
+        );
+
+    }
+
+    private Double extrairTemperaturaMinima(
+            List<JsonNode> sensoresCpu
+    ){
+
+        Double temperaturaMinima = null;
+
+        for (JsonNode sensor : sensoresCpu) {
+
+            String nomeSensor = sensor.path("Text").asText();
+
+            if (nomeSensor.matches("CPU Core #\\d+")) {
+
+                Double temperatura = converterTemperatura(
+                        sensor.path("Value").asText()
+                );
+
+            if (temperatura != null) {
+
+                if (temperaturaMinima == null || temperatura < temperaturaMinima) {
+                    temperaturaMinima = temperatura;
+                }
+            }
+
+            }
+        }
+
+        return temperaturaMinima;
+    }
+
+    private List<TemperaturaNucleoDTO> extrairTemperaturasNucleos(
+            List<JsonNode> sensoresCpu
+    ) {
+
+        List<TemperaturaNucleoDTO> nucleos = new ArrayList<>();
+
+        for (JsonNode sensor : sensoresCpu) {
+
+            String nomeSensor = sensor.path("Text").asText();
+
+            if (nomeSensor.matches("CPU Core #\\d+")) {
+                int numeroNucleo = Integer.parseInt(
+                        nomeSensor.replace("CPU Core #", "")
+                );
+
+                Double temperatura = converterTemperatura(
+                        sensor.path("Value").asText()
+                );
+
+            if (temperatura != null) {
+
+                nucleos.add(new TemperaturaNucleoDTO(
+                        numeroNucleo,
+                        temperatura
+                ));
+            }
+
+            }
+        }
+
+        return nucleos;
+    }
+
+    private boolean isSensorGpu(JsonNode sensor) {
+
+        String sensorId = sensor.path("SensorId").asText();
+
+        return sensorId.startsWith("/gpu-intel/") || sensorId.startsWith("/gpu-nvidia/") || sensorId.startsWith("/gpu-amd/");
+    }
+
+    private List<JsonNode> filtrarSensoresGpu(
+            List<JsonNode> sensores
+    ) {
+
+        List<JsonNode> sensoresGpu = new ArrayList<>();
+
+        for (JsonNode sensor : sensores) {
+
+            if (isSensorGpu(sensor)) {
+                 sensoresGpu.add(sensor);
+            }
+        }
+
+        return sensoresGpu;
+
+    }
+
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

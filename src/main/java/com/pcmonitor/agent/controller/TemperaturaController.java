@@ -19,12 +19,12 @@ public class TemperaturaController {
     @GetMapping
     public TemperaturaDTO consultarTemperatura() {
 
-        double maxima = service.buscarTemperaturaMedia();
-        double minima = service.buscarTemperaturaMedia();
+        double maxima = service.buscarTemperaturaMaxima();
+        double media = service.buscarTemperaturaMedia();
 
         return new TemperaturaDTO(
                 maxima,
-                minima,
+                media,
                 "°C",
                 true
         );
