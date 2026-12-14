@@ -337,46 +337,130 @@ public class TemperaturaService {
     }
 
     private Double extrairTemperaturaGpu(
-            List<JsonNode> sensoresGpu
+            List<JsonNode> sensoresGpu,
+            String identificadorGpu
     ) {
 
         for (JsonNode sensor : sensoresGpu) {
 
             String nomeSensor = sensor.path("Text").asText();
+            String identificadorSensor = extrairIdentificadorGpu(sensor);
 
-            if (nomeSensor.equalsIgnoreCase("GPU Core")) {
+            if (nomeSensor.equalsIgnoreCase("GPU Core")
+                            && identificadorGpu != null
+                            && identificadorGpu.equals(identificadorSensor)
+            ) {
 
                 Double temperatura = converterTemperatura(
                         sensor.path("Value").asText()
                 );
 
-            if (temperatura != null) {
-                return temperatura;
-            }
-
+                if (temperatura != null) {
+                    return temperatura;
+                }
             }
         }
 
         return null;
     }
 
+    private Double extrairTemperaturaGpuHotspot(
+            List<JsonNode> sensoresGpu,
+            String identificadorGpu
+    ) {
+
+        for (JsonNode sensor : sensoresGpu) {
+
+            String nomeSensor = sensor.path("Text").asText();
+            String idendificadorSensor = extrairIdentificadorGpu(sensor);
+
+            if (nomeSensor.equalsIgnoreCase("GPU Hot Spot")
+                    && idendificadorSensor != null
+                    && idendificadorSensor.equals(identificadorGpu)
+            ) {
+                Double temperatura = converterTemperatura(
+                        sensor.path("Value").asText()
+                );
+
+                if (temperatura != null) {
+                    return temperatura;
+                }
+            }
+        }
+
+        return null;
+
+    }
+
+    private String extrairIdentificadorGpu(
+            JsonNode sensor
+    ) {
+
+       String sensorId = sensor.path("SensorId").asText();
+
+       int indice = sensorId.indexOf("/temperature/");
+
+
+       if (indice == -1) {
+           return null;
+       }
+
+       return sensorId.substring(0, indice);
+
+    }
+
+    private String selecionarGpuPrincipal(
+            List<JsonNode> sensoresGpu
+    ) {
+
+        for (JsonNode sensor : sensoresGpu) {
+            String nomeSensor = sensor.path("Text").asText();
+
+            if (nomeSensor.equalsIgnoreCase("GPU Core")) {
+
+                Double temperatura = converterTemperatura(
+                    sensor.path("Value").asText()
+                );
+
+                String identificador = extrairIdentificadorGpu(sensor);
+
+                if (temperatura != null && identificador != null) {
+                    return identificador;
+                }
+            }
+
+        }
+
+        return null;
+    }
+
+    private boolean isSensorPlacaMae(JsonNode sensor) {
+
+        String sensorId = sensor.path("SensorId").asText();
+
+        return sensorId.startsWith("/lpc/it")
+                || sensorId.startsWith("/lpc/nct")
+                || sensorId.startsWith("/lpc/f718")
+                || sensorId.startsWith("/lpc/w836");
+
+    }
+
+    private List<JsonNode> filtrarSensoresPlacaMae(
+            List<JsonNode> sensores
+    ){
+
+        List<JsonNode> sensoresPlacaMae = new ArrayList<>();
+
+        for (JsonNode sensor : sensores) {
+
+            if (isSensorPlacaMae(sensor)) {
+                sensoresPlacaMae.add(sensor);
+            }
+        }
+
+        return sensoresPlacaMae;
+
+    }
+
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
