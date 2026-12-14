@@ -1,6 +1,7 @@
 package com.pcmonitor.agent.service;
 
 import com.pcmonitor.agent.dto.TemperaturaNucleoDTO;
+import org.springframework.boot.jackson.autoconfigure.JacksonProperties;
 import org.springframework.stereotype.Service;
 import oshi.SystemInfo;
 import tools.jackson.databind.JsonNode;
@@ -333,6 +334,30 @@ public class TemperaturaService {
 
         return sensoresGpu;
 
+    }
+
+    private Double extrairTemperaturaGpu(
+            List<JsonNode> sensoresGpu
+    ) {
+
+        for (JsonNode sensor : sensoresGpu) {
+
+            String nomeSensor = sensor.path("Text").asText();
+
+            if (nomeSensor.equalsIgnoreCase("GPU Core")) {
+
+                Double temperatura = converterTemperatura(
+                        sensor.path("Value").asText()
+                );
+
+            if (temperatura != null) {
+                return temperatura;
+            }
+
+            }
+        }
+
+        return null;
     }
 
 }
