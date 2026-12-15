@@ -462,5 +462,104 @@ public class TemperaturaService {
 
     }
 
+    private Double extrairTemperaturaPlacaMae(
+            List<JsonNode> sensoresPlacaMae
+    ) {
+
+        for (JsonNode sensor : sensoresPlacaMae) {
+
+            String nomeSensor = sensor.path("Text").asText();
+
+            if (nomeSensor.equalsIgnoreCase("Motherboard")
+                    || nomeSensor.equalsIgnoreCase("System")
+            ) {
+                Double temperatura = converterTemperatura(
+                        sensor.path("Value").asText()
+                );
+
+                if (temperatura != null) {
+                    return temperatura;
+                }
+            }
+
+        }
+
+        return null;
+    }
+
+    private boolean isSensorArmazenamento(JsonNode sensor) {
+
+        String sensorId = sensor.path("SensorId").asText();
+
+        return sensorId.startsWith("/hdd/")
+                || sensorId.startsWith("/ssd/")
+                || sensorId.startsWith("/nvme/");
+    }
+
+    private List<JsonNode> filtrarSensoresArmazenamento(
+            List<JsonNode> sensores
+    ) {
+
+        List<JsonNode> sensoresArmazenamento = new ArrayList<>();
+
+        for (JsonNode sensor : sensores) {
+
+            if (isSensorArmazenamento(sensor)) {
+                sensoresArmazenamento.add(sensor);
+            }
+
+        }
+
+        return sensoresArmazenamento;
+    }
+
+    private String extrairIdentificadorArmazenamento(
+            JsonNode sensor
+    ) {
+
+        String sensorId = sensor.path("SensorId").asText();
+
+        int indice = sensorId.indexOf("/temperature/");
+
+        if (indice == -1) {
+            return null;
+        }
+
+        return sensorId.substring(0, indice);
+    }
+
+    private Double extrairTemperaturaArmazenamento(
+            List<JsonNode> sensoresArmazenamento,
+            String identificadorArmazenamento
+    ) {
+
+        for (JsonNode sensor : sensoresArmazenamento) {
+
+            String nomeSensor = sensor.path("Text").asText();
+
+            String identificadorSensor = extrairIdentificadorArmazenamento(sensor);
+
+            if (nomeSensor.equalsIgnoreCase("Temperature")
+                    && identificadorArmazenamento != null
+                    && identificadorArmazenamento.equals(identificadorSensor)) {
+
+                Double temperatura = converterTemperatura(
+                        sensor.path("Value").asText()
+                );
+
+                if (temperatura != null) {
+                    return temperatura;
+                }
+                
+            }
+
+        }
+
+        return null;
+
+    }
+
+
+
 }
 
