@@ -1,5 +1,6 @@
 package com.pcmonitor.agent.service;
 
+import com.pcmonitor.agent.dto.TemperaturaArmazenamentoDTO;
 import com.pcmonitor.agent.dto.TemperaturaNucleoDTO;
 import org.springframework.boot.jackson.autoconfigure.JacksonProperties;
 import org.springframework.stereotype.Service;
@@ -7,14 +8,17 @@ import oshi.SystemInfo;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import javax.print.attribute.standard.JobSheets;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Set;
 
 @Service
 public class TemperaturaService {
@@ -558,6 +562,89 @@ public class TemperaturaService {
         return null;
 
     }
+
+    private List<TemperaturaArmazenamentoDTO> extrairTemperaturasArmazenamento(
+            List<JsonNode> sensoresArmazenamento,
+            JsonNode dados
+    ) {
+
+        List<TemperaturaArmazenamentoDTO> temperaturas = new ArrayList<>();
+
+        Set<String> identificadores = new HashSet<>();
+
+        for (JsonNode sensor : sensoresArmazenamento) {
+
+            String identificador = extrairIdentificadorArmazenamento(sensor);
+
+            if (identificador != null) {
+                identificadores.add(identificador);
+            }
+        }
+
+        for (String identificador : identificadores) {
+
+            Double temperatura = extrairTemperaturaArmazenamento(
+                    sensoresArmazenamento,
+                    identificador
+            );
+
+            if (temperatura != null) {
+
+                String nome =  buscarNomeArmazenamento(dados, identificador);
+
+                if (nome == null) {
+                    nome = identificador;
+                }
+
+
+                temperaturas.add(new TemperaturaArmazenamentoDTO(
+                        nome,
+                        temperatura
+                ));
+            }
+
+        }
+
+        return temperaturas;
+
+    }
+
+    private String buscarNomeArmazenamento(
+            JsonNode node,
+            String identificadorArmazenamento
+    ) {
+
+        if (node == null || node.isNull()) {
+            return null;
+        }
+
+        String hardwareId = node.path("HardwareId").asText();
+
+        if (identificadorArmazenamento != null && identificadorArmazenamento.equals(hardwareId)) {
+
+            String nome = node.path("Text").asText();
+
+            if (nome != null && !nome.isBlank()) {
+                return nome;
+            }
+
+        }
+
+        for (JsonNode filho : node.path("Children")) {
+
+
+            String resultado = buscarNomeArmazenamento(filho, identificadorArmazenamento);
+
+            if (resultado != null) {
+                return resultado;
+            }
+
+        }
+
+        return  null;
+
+    }
+
 
 
 
