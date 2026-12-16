@@ -1,20 +1,20 @@
 package com.pcmonitor.agent.service;
 
 import com.pcmonitor.agent.dto.TemperaturaArmazenamentoDTO;
+import com.pcmonitor.agent.dto.TemperaturaDTO;
 import com.pcmonitor.agent.dto.TemperaturaNucleoDTO;
-import org.springframework.boot.jackson.autoconfigure.JacksonProperties;
 import org.springframework.stereotype.Service;
 import oshi.SystemInfo;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
-import javax.print.attribute.standard.JobSheets;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.ArrayList;
@@ -45,81 +45,27 @@ public class TemperaturaService {
                 HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() != 200) {
-            throw new IllegalStateException("Erro ao consultar sensores. Status: "
+            throw new IOException("Erro ao consultar sensores. Status: "
                     + response.statusCode());
         }
 
-        return mapper.readTree(response.body());
-    }
-
-    public double testarTemperatura() {
-        return sistema.getHardware().getSensors().getCpuTemperature();
-    }
-
-    public double buscarTemperaturaMaxima() {
-        return buscarTemperatura("/intelcpu/0/temperature/0");
-    }
-
-    public double buscarTemperaturaMedia() {
-        return buscarTemperatura("/intelcpu/0/temperature/1");
-    }
-
-    private double buscarTemperatura(String sensorId) {
-
         try {
-            JsonNode dados = consultarSensores();
-            JsonNode sensor = encontrarSensor(dados, sensorId);
+            JsonNode dados = mapper.readTree(response.body());
 
-            if (sensor == null) {
-                throw  new IllegalStateException("Sensor não encontrado: " + sensorId);
+            if (dados == null
+                    || dados.isNull()
+                    || !dados.isObject()
+                    || !dados.path("Children").isArray()) {
+
+                throw new IOException("Estrutura JSON dos sensores inválida.");
+
             }
 
-            String valor = sensor.path("Value").asText();
+            return dados;
 
-            System.out.println("Valor recebido: [" + valor + "]");
-
-            return Double.parseDouble(
-                    valor.replace("°C", "")
-                            .replace(",", ".")
-                            .trim()
-            );
-
-        }   catch (IOException e) {
-            throw new IllegalStateException("Erro ao consultar sensores", e);
-        }   catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new  IllegalStateException("Consulta interrompida.", e);
+        }catch (JacksonException e) {
+            throw new IOException("Erro ao consultar sensores.", e);
         }
-    }
-
-    private JsonNode encontrarSensor(JsonNode node, String sensorId) {
-
-        if (node.isObject()) {
-
-            if (sensorId.equals(node.path("SensorId").asText())) {
-                return node;
-            }
-
-            for (JsonNode filho : node) {
-                JsonNode resultado = encontrarSensor(filho, sensorId);
-
-                if (resultado != null) {
-                    return resultado;
-                }
-            }
-        }
-
-        if (node.isArray()) {
-            for (JsonNode filho : node) {
-                JsonNode resultado = encontrarSensor(filho, sensorId);
-
-                if (resultado != null) {
-                    return resultado;
-                }
-            }
-        }
-
-        return null;
     }
 
     private String buscarIdentificador() {
@@ -645,7 +591,103 @@ public class TemperaturaService {
 
     }
 
+    public TemperaturaDTO buscarTemperaturas() {
 
+        String identificador = buscarIdentificador();
+        String unidade = "°C";
+        String fonte = "Libre Hardware Monitor";
+
+        try {
+
+            JsonNode dados = consultarSensores();
+
+            List<JsonNode> sensores = new ArrayList<>();
+
+            coletarSensoresTemperatura(dados, sensores);
+
+            List<JsonNode> sensoresCpu = filtrarSensoresCpu(sensores);
+            List<JsonNode> sensoresGpu = filtrarSensoresGpu(sensores);
+            List<JsonNode> sensoresPlacaMae = filtrarSensoresPlacaMae(sensores);
+            List<JsonNode> sensoresArmazenamento = filtrarSensoresArmazenamento(sensores);
+
+            Double temperaturaMaxima = extrairTemperaturaMaxima(sensoresCpu);
+            Double temperaturaMinima = extrairTemperaturaMinima(sensoresCpu);
+            Double temperaturaMedia = extrairTemperaturaMedia(sensoresCpu);
+            Double temperaturaCpuPackage = extrairTemperaturaCpuPackage(sensoresCpu);
+
+            List<TemperaturaNucleoDTO> temperaturaNucleos = extrairTemperaturasNucleos(sensoresCpu);
+
+            String identificadorGpu = selecionarGpuPrincipal(sensoresGpu);
+            Double temperaturaGpu = extrairTemperaturaGpu(sensoresGpu, identificadorGpu);
+            Double temperaturaGpuHotspot = extrairTemperaturaGpuHotspot(sensoresGpu, identificadorGpu);
+            Double temperaturaPlacaMae = extrairTemperaturaPlacaMae(sensoresPlacaMae);
+
+            List<TemperaturaArmazenamentoDTO> temperaturaArmazenamento = extrairTemperaturasArmazenamento(sensoresArmazenamento, dados);
+
+            boolean disponivel = temperaturaMaxima != null
+                    || temperaturaMedia != null
+                    || temperaturaMinima != null
+                    || temperaturaCpuPackage != null
+                    || temperaturaGpu != null
+                    || temperaturaGpuHotspot != null
+                    || temperaturaPlacaMae != null
+                    || !temperaturaNucleos.isEmpty()
+                    || !temperaturaArmazenamento.isEmpty();
+
+            Instant dataHoraColeta = Instant.now();
+
+            return new TemperaturaDTO(
+                    identificador,
+                    temperaturaMaxima,
+                    temperaturaMinima,
+                    temperaturaMedia,
+                    temperaturaCpuPackage,
+                    temperaturaGpu,
+                    temperaturaGpuHotspot,
+                    temperaturaPlacaMae,
+                    temperaturaArmazenamento,
+                    temperaturaNucleos,
+                    unidade,
+                    disponivel,
+                    fonte,
+                    dataHoraColeta
+            );
+
+        }catch (IOException e) {
+            return criarTemperaturaIndisponivel(identificador, unidade, fonte);
+
+        }catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+
+            return criarTemperaturaIndisponivel(identificador, unidade, fonte);
+        }
+
+    }
+
+    private TemperaturaDTO criarTemperaturaIndisponivel(
+            String identificador,
+            String unidade,
+            String fonte
+    ) {
+
+        return new TemperaturaDTO(
+                identificador,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                unidade,
+                false,
+                fonte,
+                Instant.now()
+        );
+
+    }
 
 
 }

@@ -18,21 +18,8 @@ public class TemperaturaController {
 
     @GetMapping
     public TemperaturaDTO consultarTemperatura() {
-
-        double maxima = service.buscarTemperaturaMaxima();
-        double media = service.buscarTemperaturaMedia();
-
-        return new TemperaturaDTO(
-                maxima,
-                media,
-                "°C",
-                true
-        );
+        return service.buscarTemperaturas();
 
     }
 
-    @GetMapping("/teste")
-    public double testarTemperatura() {
-        return service.testarTemperatura();
-    }
 }
